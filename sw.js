@@ -3,7 +3,7 @@
  * - Icons and the manifest are cache-first.
  * - Saves live in localStorage, not in this cache, so bumping CACHE never touches player progress.
  * Bump CACHE on every release that changes these files. */
-const CACHE = 'mochi-v1.13.0';
+const CACHE = 'mochi-v1.15.0';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'];
 
 self.addEventListener('install', e => {
