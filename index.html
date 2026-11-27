@@ -1655,7 +1655,7 @@ function load(){let initial=makeInitial();try{let raw=localStorage.getItem(KEY);
  const f=v.focus||{};initial.focus.minutes=Number.isFinite(f.minutes)?Math.max(5,Math.min(180,Math.floor(f.minutes/5)*5)):25;initial.focus.running=f.running===true&&Number.isFinite(f.deadline);initial.focus.deadline=initial.focus.running?f.deadline:0;initial.focus.remaining=Number.isFinite(f.remaining)?Math.max(0,Math.min(180*60000,f.remaining)):initial.focus.minutes*60000;initial.focus.lastSeenWall=Number.isFinite(f.lastSeenWall)?f.lastSeenWall:0;initial.focus.runMs=Number.isFinite(f.runMs)?Math.max(0,Math.min(180*60000,f.runMs)):0;initial.focus.runStart=initial.focus.running&&Number.isFinite(f.runStart)&&f.runStart>0&&f.runStart<=Date.now()+10000?f.runStart:(initial.focus.running?Date.now():0);initial.focus.species=SPECIES.some(x=>x.id===f.species)?f.species:'';if(initial.focus.running&&initial.focus.lastSeenWall>Date.now()+10000){initial.focus.running=false;initial.focus.deadline=0;initial.focus.remaining=initial.focus.minutes*60000;}
  return initial;}catch(e){return initial}}
 let state=load();if(!SPECIES.some(s=>s.id===state.species))state.species='bunny';window.MochiAudioGate=type=>{const slider=type==='hand'?state.handSfx:state.malletSfx;if(!state.sound||state.volume<=0||slider<=0)return 0;return (state.volume/100)*(slider/100)*1.4};let activeTab='touch',sort='all',rarityFilter='all',selectedSlot='color',selectedCountry='all',itemPage=0,sfxContext=null,squishActive=null,lastEarned=0,toastTimeout=null;
-let focusAnchor=state.focus.running?{wall:Date.now(),mono:performance.now()}:null;
+let focusAnchor=state.focus.running?{wall:Date.now(),mono:performance.now()}:null,focusWasHidden=false;
 /** Art version: bump when a painted asset changes so browsers and the service worker fetch the new file. */const ART_V='2';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 // Popover launcher controls: no utility panel competes with the squishy character until selected.
@@ -2171,7 +2171,7 @@ function syncSoftbodyPreviews(){
  const source=touch&&touch.querySelector('canvas.mochi-exact-lab-canvas');
  const deco=touch&&touch.querySelector('.softbody-character-decoration');
  const soft=!!(source&&deco&&touch.classList.contains('softbody-lab-main')&&touch.dataset.softbodyStatus!=='WebGL unsupported');
- for(const id of ['focusAvatar','closetAvatar','immersiveAvatar']){
+ for(const id of ['closetAvatar']){/* focus + immersive show painted sprites (MOCHI_FOCUS2): no per-frame canvas copy, no old-SVG fallback */
   const target=document.getElementById(id);if(!target)continue;
   const visible=!!(target.getClientRects().length)&&!!(target.offsetWidth);
   if(!visible)continue;
@@ -2685,8 +2685,8 @@ $$('[data-min]').forEach(b=>b.addEventListener('click',()=>{if(state.focus.runni
 $('#plusFive').addEventListener('click',()=>{const f=state.focus;if(f.minutes>=180)return;f.minutes+=5;f.remaining=remain()+5*60000;if(f.running)f.deadline+=5*60000;save();renderFocus();toast('집중 시간 5분 추가했어')});
 $('#resetTimer').addEventListener('click',()=>{focusAnchor=null;state.focus.running=false;state.focus.runMs=0;state.focus.runStart=0;state.focus.species='';state.focus.deadline=0;state.focus.remaining=state.focus.minutes*60000;focusCompleted=false;save();renderFocus()});
 $('#startTimer').addEventListener('click',()=>{const f=state.focus;if(f.running){focusStopRun(Date.now());f.remaining=remain();f.running=false;f.deadline=0;focusAnchor=null}else{if(f.remaining<=0){f.remaining=f.minutes*60000;f.runMs=0}const now=Date.now();if(!f.species||f.runMs===0)f.species=state.species;f.deadline=now+f.remaining;f.lastSeenWall=now;f.runStart=now;f.running=true;focusCompleted=false;focusAnchor={wall:now,mono:performance.now()}}save();renderFocus();if(f.running)showFocusImmersive()});
-function updateClock(){if(state.stats&&state.stats.lastVisit!==todayKey())save();if(state.focus.running){const now=Date.now(),mono=performance.now();if(!focusAnchor)focusAnchor={wall:now,mono};const expected=focusAnchor.wall+(mono-focusAnchor.mono),delta=Math.abs(now-expected);if(delta>12000||state.focus.lastSeenWall>now+10000){const duration=state.focus.deadline-focusAnchor.wall;state.focus.runMs=Math.max(0,Math.min(180*60000,(state.focus.runMs||0)+(mono-focusAnchor.mono)));state.focus.runStart=0;state.focus.remaining=Math.max(0,Math.min(180*60000,duration-(mono-focusAnchor.mono)));state.focus.running=false;state.focus.deadline=0;focusAnchor=null;toast('기기 시간이 크게 바뀌어 집중을 안전하게 일시정지했어');save()}else{state.focus.lastSeenWall=now}}if(state.focus.running||activeTab==='focus')renderFocus();else $('#currentClock').textContent=formatNow()}
-setInterval(updateClock,400);document.addEventListener('visibilitychange',()=>{if(document.hidden&&state.focus.running)save();else updateClock()});renderFocus();
+function updateClock(){if(state.stats&&state.stats.lastVisit!==todayKey())save();if(state.focus.running){const now=Date.now(),mono=performance.now();if(!focusAnchor)focusAnchor={wall:now,mono};const expected=focusAnchor.wall+(mono-focusAnchor.mono),delta=Math.abs(now-expected);if(delta>12000&&now>expected&&focusWasHidden&&state.focus.lastSeenWall<=now+10000){/* phone slept / app in background: the monotonic clock paused but real time passed, so keep the real deadline */focusAnchor={wall:now,mono};state.focus.lastSeenWall=now;focusWasHidden=false}else if(delta>12000||state.focus.lastSeenWall>now+10000){const duration=state.focus.deadline-focusAnchor.wall;state.focus.runMs=Math.max(0,Math.min(180*60000,(state.focus.runMs||0)+(mono-focusAnchor.mono)));state.focus.runStart=0;state.focus.remaining=Math.max(0,Math.min(180*60000,duration-(mono-focusAnchor.mono)));state.focus.running=false;state.focus.deadline=0;focusAnchor=null;toast('기기 시간이 크게 바뀌어 집중을 안전하게 일시정지했어');save()}else{state.focus.lastSeenWall=now}}if(state.focus.running||activeTab==='focus')renderFocus();else $('#currentClock').textContent=formatNow()}
+setInterval(updateClock,400);document.addEventListener('visibilitychange',()=>{if(document.hidden){focusWasHidden=true;if(state.focus.running)save()}else updateClock()});renderFocus();
 function chooseCharacter(id){if(!SPECIES.some(s=>s.id===id)||breakingNow)return;breakHitCount=0;{const av=$('#touchAvatar');if(av)av.dataset.crack='0'}state.species=id;itemPage=0;save();updateAvatars();bondRender();renderQuickChoices();renderCloset();toast(`${sp().nickname}${kParticle(sp().nickname)} 대표 말랑이가 됐어 ♡`)}
 function renderChoices(){const note=$('#breakableOutfitNote');if(note)note.hidden=false;$('#characterChoices').innerHTML=SPECIES.map(s=>`<button type="button" data-species="${s.id}" class="${s.id===state.species?'active':''}" aria-pressed="${s.id===state.species}"><span class="mini-avatar"><img src="assets/art/characters/icons/${s.id}-idle.webp?v=${ART_V}" alt="" width="48" height="48" decoding="async" draggable="false"></span><strong>${esc(speciesName(s))}</strong></button>`).join('');$$('[data-species]').forEach(b=>b.addEventListener('click',()=>chooseCharacter(b.dataset.species)))}
 function eligibleItems(){if(isBreakable())return [];return items.filter(x=>x.slot===selectedSlot&&(x.owner==='common'||x.owner===state.species))}
@@ -2934,7 +2934,7 @@ window.addEventListener('mochi-locale-changed',()=>{
 const HOOKS=Object.create(null);
 function hookAfter(name,label,after,before){(HOOKS[name]||(HOOKS[name]=[])).push({label,after,before})}
 function hookable(name,base){return function(...args){const list=HOOKS[name];if(!list||!list.length)return base.apply(this,args);const tok=list.map(h=>{if(!h.before)return undefined;try{return h.before(...args)}catch(e){console.warn('hook before',name,h.label,e)}});const r=base.apply(this,args);for(let i=0;i<list.length;i++){try{list[i].after(tok[i],r,...args)}catch(e){console.warn('hook',name,list[i].label,e)}}return r}}
-bondRender=hookable('bondRender',bondRender);bondAdd=hookable('bondAdd',bondAdd);chooseCharacter=hookable('chooseCharacter',chooseCharacter);drawCostumes=hookable('drawCostumes',drawCostumes);finishFocus=hookable('finishFocus',finishFocus);heartSay=hookable('heartSay',heartSay);heartOnTouch=hookable('heartOnTouch',heartOnTouch);heartProgress=hookable('heartProgress',heartProgress);heartNoteOutfit=hookable('heartNoteOutfit',heartNoteOutfit);roomSync=hookable('roomSync',roomSync);save=hookable('save',save);dailyTick=hookable('dailyTick',dailyTick);renderDecorToggles=hookable('renderDecorToggles',renderDecorToggles);navigate=hookable('navigate',navigate);renderRoomSheet=hookable('renderRoomSheet',renderRoomSheet);renderAlbum=hookable('renderAlbum',renderAlbum);sound=hookable('sound',sound);
+bondRender=hookable('bondRender',bondRender);bondAdd=hookable('bondAdd',bondAdd);chooseCharacter=hookable('chooseCharacter',chooseCharacter);drawCostumes=hookable('drawCostumes',drawCostumes);finishFocus=hookable('finishFocus',finishFocus);heartSay=hookable('heartSay',heartSay);heartOnTouch=hookable('heartOnTouch',heartOnTouch);heartProgress=hookable('heartProgress',heartProgress);heartNoteOutfit=hookable('heartNoteOutfit',heartNoteOutfit);roomSync=hookable('roomSync',roomSync);save=hookable('save',save);dailyTick=hookable('dailyTick',dailyTick);renderDecorToggles=hookable('renderDecorToggles',renderDecorToggles);navigate=hookable('navigate',navigate);renderFocus=hookable('renderFocus',renderFocus);renderRoomSheet=hookable('renderRoomSheet',renderRoomSheet);renderAlbum=hookable('renderAlbum',renderAlbum);sound=hookable('sound',sound);
 window.MochiHooks={list:()=>Object.fromEntries(Object.entries(HOOKS).map(([k,v])=>[k,v.map(h=>h.label)]))};
 
 /** GA4 event when gtag is present; never throws. */
@@ -4132,6 +4132,23 @@ hookAfter('heartOnTouch','stretch-hint',()=>{if(hintShownThisSession||hintEnsure
 hookAfter('chooseCharacter','stretch-hint-hide',()=>hintHide());
 window.MochiHint={show:()=>{hintShownThisSession=false;return hintShow()},hide:hintHide,state:()=>hintEnsure()};
 /*MOCHI_HINT_END*/
+/*MOCHI_FOCUS2_START — focus screen polish:
+  - Focus page + immersive show the painted friend (calm 'sleepy' while focusing, 'happy' when stopped, 'delighted' when
+    done) instead of copying the live WebGL canvas every frame (heavy on phones; fell back to the old SVG when the
+    canvas was not ready).
+  - Finishing a session vibrates only: sound effects/UI sounds are held for FOCUS_QUIET_MS, music keeps playing.
+  - The immersive view closes itself when the session completes. */
+const FOCUS_QUIET_MS=4500;
+function focusPose(){return state.focus.running?'sleepy':focusCompleted?'delighted':'happy'}
+function focusSpritesApply(){const pose=focusPose(),key=state.species+'|'+pose;for(const id of ['focusAvatar','immersiveAvatar']){const el=document.getElementById(id);if(!el||el.dataset.sprite===key)continue;el.classList.remove('softbody-preview');el.dataset.softbodySpecies='';el.dataset.outfit=state.species+'|'+Object.values(gear()).join('|');el.innerHTML=`<img class="focus-sprite" src="assets/art/characters/story/${state.species}-${pose}.webp?v=${ART_V}" alt="" draggable="false">`;el.dataset.sprite=key}}
+hookAfter('renderFocus','focus-sprites',()=>focusSpritesApply());
+hookAfter('chooseCharacter','focus-sprites',()=>{try{focusSpritesApply()}catch(_){}});
+document.getElementById('focusExpand')?.addEventListener('click',()=>focusSpritesApply());
+/** Hold effect/UI sounds for a moment (bus gains to 0, then back). Music is untouched. */
+function quietSfx(ms){try{const ctx=audioContext();if(!ctx)return;const buses=[sfxOut(ctx),uiOut(ctx)];const t=ctx.currentTime;const prev=buses.map(b=>b.gain.value);buses.forEach(b=>{b.gain.cancelScheduledValues(t);b.gain.setValueAtTime(0,t)});setTimeout(()=>{const c=ctx.currentTime;buses.forEach((b,i)=>{b.gain.cancelScheduledValues(c);b.gain.setTargetAtTime(prev[i],c,.15)})},ms)}catch(_){}}
+hookAfter('finishFocus','vibrate-only',(was)=>{if(!was)return;try{vibrateSoft([220,120,220])}catch(_){}try{exitFocusImmersiveIfNeeded()}catch(_){}focusSpritesApply()},()=>{const r=!!state.focus?.running;if(r)quietSfx(FOCUS_QUIET_MS);return r});
+/*MOCHI_FOCUS2_END*/
+
 
 
 
@@ -4551,6 +4568,11 @@ html[lang^="ko"] #page-closet #characterChoices [data-species] strong,html[lang^
 .sh-text{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:230px;padding:6px 12px;border-radius:999px;background:#fffaf6;border:1.5px solid #ead4c8;color:#6e4f49;font-size:13px;font-weight:800;box-shadow:0 3px 8px rgba(90,60,60,.15);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.sh-l,.sh-r{animation:none}.sh-l{transform:translateX(-40px)}.sh-r{transform:translateX(40px)}}
 :root[data-motion="reduced"] .sh-l,:root[data-motion="reduced"] .sh-r{animation:none}
+</style><style id="focus2-css">
+#focusAvatar .focus-sprite,#immersiveAvatar .focus-sprite{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(84,58,66,.18))}
+#focusImmersive .immersion-top{gap:10px;align-items:center}
+#focusImmersive .immersion-top .eyebrow{flex:1 1 auto;min-width:0;font-size:11px;letter-spacing:.06em;line-height:1.35}
+#focusImmersive #immersiveExit{flex:0 0 auto;white-space:nowrap;font-size:13px;padding:8px 12px;min-height:40px}
 </style><style id="gacha-reveal-css">
 .gacha-reveal{--tier:#d39d42;position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:hidden auto;overscroll-behavior:contain;padding:max(env(safe-area-inset-top,0px),20px) 16px max(env(safe-area-inset-bottom,0px),20px);color:var(--ink,#614742);background:#4a3836;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--tier) 28%,#fffaf2) 0%,color-mix(in srgb,var(--tier) 22%,#f5e3d9) 50%,color-mix(in srgb,var(--tier) 30%,#8e6f69) 125%);animation:grFade .22s ease-out;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .gacha-reveal.closing{opacity:0;transition:opacity .18s}
