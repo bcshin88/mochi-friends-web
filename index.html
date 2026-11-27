@@ -3672,15 +3672,19 @@ function room2Boot(){try{roomStyleEnsure();state.season=sanitizeSeason(state.sea
 window.addEventListener('mochi-locale-changed',()=>{try{renderSeasonChip();renderDecorToggles();if(activeTab==='settings')renderSettingsExtras()}catch(_){}});
 /*MOCHI_ROOM2_END*/
 /*MOCHI_CONSENT_START — analytics consent banner + settings switch (GA4 never loads without a yes). */
-function consentBanner(){if(window.MochiConsent?.get())return;if(document.getElementById('consentBar'))return;const en=heartEn();const bar=document.createElement('div');bar.id='consentBar';bar.className='consent-bar';bar.setAttribute('role','region');bar.setAttribute('aria-label',en?'Analytics choice':'통계 동의');
- bar.innerHTML=`<p>${en?'May we use anonymous usage stats (Google Analytics) to improve the game? No ads, no account.':'게임을 더 좋게 만들려고 익명 이용 통계(Google Analytics)를 써도 될까? 광고·계정 정보는 없어.'}</p><div class="consent-actions"><button type="button" class="consent-no">${en?'No thanks':'괜찮아, 안 할래'}</button><button type="button" class="consent-yes">${en?'Allow':'허용'}</button></div>`;
+/* Asked later, not at first launch: after CONSENT_AFTER_TOUCHES touches in a session, or on a returning day. Honest,
+   friendly wording; declining is one tap and remembered. */
+const CONSENT_AFTER_TOUCHES=40;let consentTouches=0;
+function consentBanner(){if(window.MochiConsent?.get())return;if(document.getElementById('consentBar'))return;if(document.querySelector('.soft-sheet')){setTimeout(consentBanner,6000);return}const en=heartEn();const bar=document.createElement('div');bar.id='consentBar';bar.className='consent-bar';bar.setAttribute('role','region');bar.setAttribute('aria-label',en?'Analytics choice':'통계 동의');
+ bar.innerHTML=`<div class="consent-row"><img class="consent-face" src="assets/art/characters/story/${state.species}-happy.webp?v=${ART_V}" alt="" width="48" height="48"><p>${en?'A small favour ♡ May we send anonymous play stats, so we can see which games you enjoy? We only use them to make squishier updates.':'작은 부탁 하나 ♡ 어떤 놀이를 좋아하는지 알 수 있게, 이름 없는 이용 기록을 보내도 될까? 더 말랑한 업데이트를 만드는 데만 쓸게.'}<small>${en?'Google Analytics · no name or contact · turn off anytime in Settings':'Google Analytics · 이름·연락처 없음 · 설정에서 언제든 끌 수 있어'}</small></p></div><div class="consent-actions"><button type="button" class="consent-no">${en?'No thanks':'괜찮아'}</button><button type="button" class="consent-yes">${en?'Sure ♡':'좋아 ♡'}</button></div>`;
  document.body.appendChild(bar);const done=v=>{window.MochiConsent.set(v);bar.remove();renderConsentSetting()};bar.querySelector('.consent-yes').addEventListener('click',()=>done('granted'));bar.querySelector('.consent-no').addEventListener('click',()=>done('denied'))}
 function renderConsentSetting(){const page=document.getElementById('page-settings');if(!page)return;let c=document.getElementById('consentCard');const en=heartEn(),on=window.MochiConsent?.get()==='granted';
  if(!c){c=document.createElement('section');c.id='consentCard';c.className='mini-card consent-card';const anchor=document.getElementById('transferCard');if(anchor)anchor.insertAdjacentElement('afterend',c);else page.appendChild(c)}
  c.innerHTML=`<span class="eyebrow">PRIVACY</span><h3>${en?'Anonymous usage stats':'익명 이용 통계'}</h3><p class="aside-note">${en?'Google Analytics, only if you allow it. Turning it off stops sending from the next launch.':'허용했을 때만 Google Analytics를 써. 끄면 다음 실행부터 보내지 않아.'}</p><button type="button" class="subtle-btn" id="consentToggle" aria-pressed="${on}">${on?(en?'◉ Allowed':'◉ 허용함'):(en?'○ Not allowed':'○ 허용 안 함')}</button>`;
  c.querySelector('#consentToggle').addEventListener('click',()=>{window.MochiConsent.set(on?'denied':'granted');renderConsentSetting();toast(on?(heartEn()?'Analytics off from next launch':'다음 실행부터 통계를 보내지 않아'):(heartEn()?'Thanks! Analytics on':'고마워! 통계를 켰어'))})}
 hookAfter('navigate','consent-card',(_t,_r,tab)=>{if(tab==='settings')renderConsentSetting()});
-function consentBoot(){setTimeout(()=>{try{consentBanner()}catch(_){}},4000)}
+hookAfter('heartOnTouch','consent-ask',()=>{if(window.MochiConsent?.get())return;if(++consentTouches===CONSENT_AFTER_TOUCHES)setTimeout(()=>{try{consentBanner()}catch(_){}},1200)});
+function consentBoot(){/* returning players (a 2nd visit day) are asked a little after opening; first-timers play first */if((state.stats?.visitDays||0)>=2)setTimeout(()=>{try{consentBanner()}catch(_){}},8000)}
 /*MOCHI_CONSENT_END*/
 /*MOCHI_LAUNCHKIT_START — recorded CC0 sound layers, redrawn costume icons, retention metrics, share card. */
 /* ---------- 1. Recorded sound layers (Kenney CC0, assets/audio). Synthesis stays as the fallback and the body. ---------- */
@@ -4573,6 +4577,12 @@ html[lang^="ko"] #page-closet #characterChoices [data-species] strong,html[lang^
 #focusImmersive .immersion-top{gap:10px;align-items:center}
 #focusImmersive .immersion-top .eyebrow{flex:1 1 auto;min-width:0;font-size:11px;letter-spacing:.06em;line-height:1.35}
 #focusImmersive #immersiveExit{flex:0 0 auto;white-space:nowrap;font-size:13px;padding:8px 12px;min-height:40px}
+</style><style id="consent2-css">
+.consent-bar .consent-row{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.consent-bar .consent-face{flex:0 0 48px;width:48px;height:48px;object-fit:contain}
+.consent-bar .consent-row p{margin:0;font-size:13px;font-weight:750;line-height:1.5;word-break:keep-all}
+.consent-bar .consent-row small{display:block;margin-top:4px;font-size:11px;font-weight:700;opacity:.75}
+.consent-bar .consent-actions button{min-height:44px}
 </style><style id="gacha-reveal-css">
 .gacha-reveal{--tier:#d39d42;position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:hidden auto;overscroll-behavior:contain;padding:max(env(safe-area-inset-top,0px),20px) 16px max(env(safe-area-inset-bottom,0px),20px);color:var(--ink,#614742);background:#4a3836;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--tier) 28%,#fffaf2) 0%,color-mix(in srgb,var(--tier) 22%,#f5e3d9) 50%,color-mix(in srgb,var(--tier) 30%,#8e6f69) 125%);animation:grFade .22s ease-out;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .gacha-reveal.closing{opacity:0;transition:opacity .18s}
