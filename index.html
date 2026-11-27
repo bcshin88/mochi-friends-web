@@ -1462,7 +1462,7 @@ const KEY='mochi_friends_v1_save'; // Keep the same key to preserve earlier prog
 const PLAYER_ID_RE=/^[A-Z0-9]{20}$/;
 function newPlayerId(){const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const nums=new Uint8Array(20);if(window.crypto?.getRandomValues)crypto.getRandomValues(nums);else for(let i=0;i<20;i++)nums[i]=Math.floor(Math.random()*256);return [...nums].map(n=>abc[n%abc.length]).join('')}
 
-const SPECIES=[{id:'bunny',name:'모찌 토끼',nickname:'보송',color:'#f8e9e5',emoji:'🐰',subtitle:'귀가 쫑긋'},{id:'fairy',name:'모찌 요정',nickname:'몽글',color:'#ffe0eb',emoji:'✨',subtitle:'반짝반짝'},{id:'seal',name:'아기 물범',nickname:'소금',color:'#eff4f5',emoji:'🦭',subtitle:'느릿느릿'},{id:'wackball',name:'왁뿌볼',nickname:'뿌잉',color:'#b3eabb',emoji:'🟢',subtitle:'톡톡 깨지는 왁스볼'},{id:'tomato',name:'토마토',nickname:'토토',color:'#ff786e',emoji:'🍅',subtitle:'톡 터지는 토마토'},{id:'pepper',name:'네모 초콜릿',nickname:'코코',color:'#7d4a31',emoji:'🍫',subtitle:'톡 부서지는 초콜릿'}];
+const SPECIES=[{id:'seal',name:'아기 물범',nickname:'소금',color:'#eff4f5',emoji:'🦭',subtitle:'느릿느릿'},{id:'fairy',name:'모찌 요정',nickname:'몽글',color:'#ffe0eb',emoji:'✨',subtitle:'반짝반짝'},{id:'bunny',name:'모찌 토끼',nickname:'보송',color:'#f8e9e5',emoji:'🐰',subtitle:'귀가 쫑긋'},{id:'wackball',name:'왁뿌볼',nickname:'뿌잉',color:'#b3eabb',emoji:'🟢',subtitle:'톡톡 깨지는 왁스볼'},{id:'tomato',name:'토마토',nickname:'토토',color:'#ff786e',emoji:'🍅',subtitle:'톡 터지는 토마토'},{id:'pepper',name:'네모 초콜릿',nickname:'코코',color:'#7d4a31',emoji:'🍫',subtitle:'톡 부서지는 초콜릿'}];
 const SLOTS=[{id:'face',label:'얼굴',symbol:'◉'},{id:'neck',label:'목',symbol:'❀'},{id:'head',label:'모자',symbol:'♛'}];
 const PALETTE=['#d48c98','#9baec5','#b2c49e','#e3b278','#bba4c9','#e8a7b5','#8cb8b6','#e0be8f','#aaa9ca','#d5a29a'];
 const commonNames={
